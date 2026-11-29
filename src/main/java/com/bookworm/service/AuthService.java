@@ -26,13 +26,16 @@ public class AuthService {
     private record Session(Long userId, Instant expiresAt) {}
 
     private final UserRepository users;
+    private final LoginRateLimiter limiter;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final Duration sessionTtl;
 
-    public AuthService(UserRepository users, @Value("${bookworm.session-ttl-minutes}") long sessionTtlMinutes) {
+    public AuthService(UserRepository users, LoginRateLimiter limiter,
+                       @Value("${bookworm.session-ttl-minutes}") long sessionTtlMinutes) {
         this.users = users;
+        this.limiter = limiter;
         this.sessionTtl = Duration.ofMinutes(sessionTtlMinutes);
     }
 
@@ -49,10 +52,16 @@ public class AuthService {
         return new AuthResponse(newSession(u), UserDto.of(u));
     }
 
-    public AuthResponse login(LoginRequest r) {
-        User u = users.findByEmailIgnoreCase(r.email().trim())
-                .filter(x -> encoder.matches(r.password(), x.getPasswordHash()))
-                .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
+    public AuthResponse login(LoginRequest r, String clientIp) {
+        limiter.checkAllowed(r.email(), clientIp);
+        Optional<User> found = users.findByEmailIgnoreCase(r.email().trim())
+                .filter(x -> encoder.matches(r.password(), x.getPasswordHash()));
+        if (found.isEmpty()) {
+            limiter.recordFailure(r.email(), clientIp);
+            throw ApiException.unauthorized("Invalid email or password");
+        }
+        limiter.recordSuccess(r.email(), clientIp);
+        User u = found.get();
         return new AuthResponse(newSession(u), UserDto.of(u));
     }
 

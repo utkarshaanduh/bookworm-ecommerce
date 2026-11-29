@@ -142,6 +142,23 @@ Tax, delivery, and cancellation settings can be changed in `application.properti
 
 To change the timeout, set `SESSION_TTL_MINUTES` (whole minutes) and restart the app.
 
+### Login brute-force protection
+
+`POST /api/auth/login` limits failed attempts. Failures are counted in two ways:
+
+| Counter | Default limit | What gets locked |
+|---|---|---|
+| Per email **and** client IP | 5 failures | That email from that IP only |
+| Per client IP (any emails) | 20 failures | That IP, for every account |
+
+When a limit is reached, login returns `429 Too many failed login attempts. Try again in N minute(s).`
+for `15` minutes, even if the password is then correct. A successful login clears the email and IP counter.
+
+- Including the IP means someone else cannot lock you out of your own account by guessing your email from elsewhere.
+- Counters are kept in memory, so they reset on restart and are not shared between several instances.
+- The IP is the one the server sees (`getRemoteAddr`). Behind a reverse proxy or load balancer, every user would share
+  the proxy's IP. Configure the proxy to pass the real client address (`server.forward-headers-strategy`) before deploying.
+
 ## Configuration
 
 Everything is in [`application.properties`](src/main/resources/application.properties).
@@ -158,6 +175,9 @@ Values written like `${NAME:default}` can be overridden with the environment var
 | `bookworm.delivery-charge` | `40` | Delivery fee below the threshold |
 | `bookworm.cancel-window-hours` | `48` | How long an order can be cancelled |
 | `bookworm.session-ttl-minutes` | `30` | Idle time before a token expires. Env var `SESSION_TTL_MINUTES` |
+| `bookworm.login.max-attempts` | `5` | Failures per email and IP before lockout. Env var `LOGIN_MAX_ATTEMPTS` |
+| `bookworm.login.max-attempts-per-ip` | `20` | Failures per IP before lockout. Env var `LOGIN_MAX_ATTEMPTS_PER_IP` |
+| `bookworm.login.lockout-minutes` | `15` | Lockout length. Env var `LOGIN_LOCKOUT_MINUTES` |
 | `bookworm.seed-data` | `true` | Load demo books, coupons and users when the database is empty |
 
 Web pages running on `http://localhost:3000` and `http://localhost:5173` are allowed to call the API
@@ -202,7 +222,7 @@ Errors are returned as JSON, for example:
 mvn test
 ```
 
-There are currently unit tests for pricing only (tax, delivery, coupons, gift points).
+There are currently unit tests for pricing (tax, delivery, coupons, gift points) and the login rate limiter.
 
 ## Known limitations
 
@@ -214,4 +234,5 @@ This project is suited to learning and demos. Before using it for real customers
 - **No stock tracking, and no limits on coupon use.**
 - **No pagination.** Search and order history return every result.
 - **Schema is auto-updated** (`ddl-auto=update`) rather than managed with migrations.
-- **Test coverage is low.** Only pricing is covered.
+- **Test coverage is low.** Only pricing and the login limiter are covered.
+- **Rate limiting covers login only.** Registration and other endpoints are not limited.
