@@ -8,6 +8,7 @@ Interactive API docs (Swagger UI) are included.
 
 ## Contents
 
+- [Features](#features)
 - [Quick start](#quick-start)
 - [Try it out](#try-it-out)
 - [What the API can do](#what-the-api-can-do)
@@ -18,6 +19,71 @@ Interactive API docs (Swagger UI) are included.
 - [Project structure](#project-structure)
 - [Running the tests](#running-the-tests)
 - [Known limitations](#known-limitations)
+
+## Features
+
+### Implemented
+
+**Accounts and security**
+- Register and log in with email and password. Passwords are stored as BCrypt hashes.
+- New accounts get **100 welcome gift points**.
+- Bearer-token login with **idle expiry** (default 30 minutes, each request resets the timer) and logout.
+- **Login brute-force protection:** failed logins are limited per email and IP and per IP, with a temporary `429` lockout.
+- Two roles: customer and admin. Admin-only endpoints return `403` for other users.
+- Validation on all request bodies, and one JSON error format for every error.
+
+**Browsing and discovery**
+- Landing page with recommended books, bestsellers, new launches and categories.
+- **Recommendations from order history:** books from categories the user has bought, excluding books already owned. Anonymous users see popular books.
+- Category and brand (publisher) lists.
+- Search by title or author, with filters for category, brand, language, format and price range.
+- Sorting by price (low to high, high to low), rating, or most sold.
+- Book page with details, up to 4 related reads from the same category, and reviews.
+- An estimated delivery date on every book.
+
+**Reviews**
+- Logged-in users can rate a book from 1 to 5 with a comment of up to 100 characters.
+- The book's average rating is updated after each review.
+
+**Cart and wishlist**
+- Add books to the cart, change the quantity, remove items (up to 20 of the same book).
+- Cart totals: subtotal, tax, delivery charge and total.
+- Add books to a wishlist and remove them.
+
+**Checkout and payment**
+- Saved addresses: list, add and delete. At checkout, pick a saved address or enter a new one.
+- **Price preview** before ordering: tax, delivery, coupon discount and gift points.
+- Coupon codes (fixed amount off) and gift points (1 point = Rs 1) at checkout.
+- Payment method choice: credit card, debit card, UPI or wallet. The payment gateway is **simulated** and always succeeds.
+- Gift points are earned on every order (1 point per Rs 10 paid).
+
+**Orders**
+- Order history and order details, with the price paid for each book saved at purchase time.
+- **Cancel within 48 hours.** This refunds the payment, restores gift points and updates the sales count.
+- **Buy In Again:** puts the books from a past order back into the cart.
+
+**Admin catalogue**
+- Admins can add, edit and delete books. New categories are created automatically.
+- A book that is in orders, carts or reviews cannot be deleted and returns a clear `409` error.
+
+**Developer tools**
+- Swagger UI with an Authorize button, plus an OpenAPI contract in [`docs/openapi.yaml`](docs/openapi.yaml).
+- Demo data loaded on first start: 21 categories, 14 books, 2 coupons and 2 users.
+- Unit tests for pricing and the login rate limiter.
+
+### Not implemented yet
+
+- Real payment gateway (payment is simulated).
+- Stock or inventory tracking.
+- Coupon expiry, usage limits or minimum order value.
+- Shipping stages (orders are only placed or cancelled), and admin order management.
+- Editing an address or a profile, changing a password, resetting a forgotten password, and email verification.
+- Moving a wishlist item to the cart in one step.
+- Pagination, and a limit of one review per user per book.
+- Order emails or notifications.
+- A frontend (this repository is the backend only).
+
+See [Known limitations](#known-limitations) for the risks to fix before real use.
 
 ## Quick start
 
@@ -56,6 +122,9 @@ Lines it reads from `.env`:
 |---|---|
 | `db_url=postgresql://user:password@host/dbname` | Database connection (required). The script switches it to a JDBC URL with `sslmode=require`. |
 | `SESSION_TTL_MINUTES=30` | Idle time before a login token expires (optional). |
+
+The script reads only these two lines. To change other settings, such as the login lockout, set the
+environment variable in the terminal before running it (see [Configuration](#configuration)).
 
 ## Try it out
 
