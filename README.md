@@ -17,6 +17,7 @@ Interactive API docs (Swagger UI) are included.
 - [Configuration](#configuration)
 - [Data model](#data-model)
 - [Project structure](#project-structure)
+- [Deployability](#deployability)
 - [Running the tests](#running-the-tests)
 - [Known limitations](#known-limitations)
 
@@ -284,6 +285,46 @@ Errors are returned as JSON, for example:
 ```json
 { "timestamp": "2026-01-01T10:00:00Z", "status": 401, "error": "Login required" }
 ```
+
+## Deployability
+
+A short assessment of how ready the application is to be deployed, and what to do first.
+
+**What already works in its favour**
+- **Single runnable artifact.** `mvn clean package` builds one executable jar (about 50 MB) in `target/`, which runs with
+  `java -jar target/bookworm-backend-1.0.0.jar`. The only requirements are Java 17 and a reachable PostgreSQL database.
+- **Configuration outside the code.** The database URL, user and password, token timeout and login limits come from
+  environment variables (see [Configuration](#configuration)), so the same jar can run in different environments.
+  Other settings can be overridden the same way using Spring's naming rule, for example
+  `SERVER_PORT` for `server.port` or `BOOKWORM_SEED_DATA` for `bookworm.seed-data`.
+- **Standard stack.** Spring Boot with PostgreSQL has no extra services to run, and tables are created on first start.
+- **Documented API.** The OpenAPI file and Swagger UI make it easier for a frontend or test team to connect to it.
+
+**What to do before deploying** (the first three are required)
+1. **Turn off demo data.** Set `BOOKWORM_SEED_DATA=false`. Otherwise a fresh database gets the known admin login
+   `admin@bookworm.com / admin123`.
+2. **Use real database credentials.** Set `DB_URL`, `DB_USER` and `DB_PASSWORD` from a secrets store. Do not rely on
+   the `postgres / postgres` defaults, and never commit `.env`.
+3. **Put it behind HTTPS.** The app serves plain HTTP on port 8080 and has no TLS of its own. Run it behind a reverse
+   proxy or load balancer that handles TLS, and set `server.forward-headers-strategy` so the login limiter sees real client
+   IPs instead of the proxy's address.
+4. **Set the allowed web origins.** CORS currently allows only `localhost:3000` and `localhost:5173`, and these are fixed in
+   [`WebConfig`](src/main/java/com/bookworm/config/WebConfig.java). A deployed frontend would be blocked until you change them.
+5. **Decide about Swagger UI.** It is on by default. Disable it in production if the API should not be publicly documented.
+
+**Limits on how it can be run**
+- **One instance only.** Login tokens and login-attempt counters are in memory. With two instances, a user logged in on one
+  would be rejected by the other, and lockouts would not be shared. A restart also logs everyone out. To scale out, move
+  both to a shared store such as Redis or the database.
+- **Database changes.** The schema is updated automatically (`ddl-auto=update`) and there are no migration scripts, so
+  changes between versions are not controlled or reversible. Use Flyway or Liquibase before running against important data.
+
+**Not provided yet**
+- A Dockerfile or container setup, and a CI/CD pipeline. Until these exist, builds and releases are manual.
+- Health and metrics endpoints (such as Spring Boot Actuator) for load balancers and monitoring.
+- Structured logs. Logs go to the console in plain text, and there is no audit trail of logins or admin actions.
+- Separate dev, test and production profiles, so nothing yet stops dev settings reaching production.
+- `run-local.ps1` is a Windows helper with machine-specific paths. It is not a deployment tool.
 
 ## Running the tests
 
