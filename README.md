@@ -3,7 +3,7 @@
 REST API for an online bookstore: browse and search books, manage a cart and wishlist,
 check out with coupons and gift points, and track or cancel orders.
 
-Built with **Java 17, Spring Boot 3.3, Spring Data JPA and PostgreSQL**.
+Built with **Java 25, Spring Boot 3.5, Spring Data JPA and PostgreSQL**.
 Interactive API docs (Swagger UI) are included.
 
 ## Contents
@@ -88,7 +88,7 @@ See [Known limitations](#known-limitations) for the risks to fix before real use
 
 ## Quick start
 
-**You need:** JDK 17, Maven 3.9+, and a PostgreSQL database.
+**You need:** JDK 25, Maven 3.9+, and a PostgreSQL database.
 
 1. **Create the database**
    ```
@@ -114,8 +114,9 @@ The tables are created automatically on first start, and demo data is loaded if 
 ### Windows shortcut: `run-local.ps1`
 
 [`run-local.ps1`](run-local.ps1) reads settings from a `.env` file one folder above this project
-and starts the app. It sets the database variables for you. The script has the Maven and JDK paths
-of one machine written into it, so edit the `$Mvn` parameter and the `JAVA_HOME` line for yours.
+and starts the app. It sets the database variables for you. The script has the Maven path of one
+machine written into it, so edit the `$Mvn` parameter for yours. Set `JAVA_HOME` to a JDK 25
+installation or pass it with `-JavaHome`.
 
 Lines it reads from `.env`:
 
@@ -292,7 +293,7 @@ A short assessment of how ready the application is to be deployed, and what to d
 
 **What already works in its favour**
 - **Single runnable artifact.** `mvn clean package` builds one executable jar (about 50 MB) in `target/`, which runs with
-  `java -jar target/bookworm-backend-1.0.0.jar`. The only requirements are Java 17 and a reachable PostgreSQL database.
+  `java -jar target/bookworm-backend-1.0.0.jar`. The only requirements are Java 25 and a reachable PostgreSQL database.
 - **Configuration outside the code.** The database URL, user and password, token timeout and login limits come from
   environment variables (see [Configuration](#configuration)), so the same jar can run in different environments.
   Other settings can be overridden the same way using Spring's naming rule, for example
